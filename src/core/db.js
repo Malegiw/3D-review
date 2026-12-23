@@ -27,7 +27,7 @@ function open() {
   }).then((db) => {
     if (!db) {
       memoryFallback = Object.fromEntries([...STORES, 'meta'].map((s) => [s, new Map()]));
-      console.warn('[db] IndexedDB unavailable — using in-memory store');
+      console.warn('[db] IndexedDB unavailable: using in-memory store');
     }
     return db;
   });

@@ -12,9 +12,7 @@ const keyOf = (g) => (g.classList.contains('side-nav') ? 'side' : g.classList.co
 
 function place(g) {
   if (!g.isConnected) return;
-  const theme = document.documentElement.dataset.theme;
   let thumb = g.querySelector(':scope > .glide');
-  if (theme === 'cyber') { thumb?.remove(); g.classList.remove('has-glide'); return; }
   const on = g.querySelector(':scope > .on');
   if (!thumb) {
     thumb = document.createElement('span');

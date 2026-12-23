@@ -4,7 +4,7 @@ import { docStats, PHASES, statusOf, isOverdue } from '../core/domain.js';
 import { importProject } from '../core/store.js';
 import { go, projectRoute, state } from '../core/app.js';
 import { locale } from '../core/i18n.js';
-import { coverArt } from './cover-art.js';
+import { planFigure } from './figure.js';
 
 export async function projectDialog(p = {}) {
   return formDialog({
@@ -36,34 +36,17 @@ async function restoreBackup() {
   try { const pid = await importProject(f); toast('Backup restored.', 'ok'); go(projectRoute(pid)); } catch (e) { toast(e.message, 'err'); }
 }
 
-// Project card: framed cover, then the numbers that matter. Pointer devices get a gentle tilt (Bencho/beUI tilt card).
-function tilt(el) {
-  if (!matchMedia('(hover: hover) and (pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return el;
-  el.addEventListener('pointermove', (e) => {
-    const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty('--rx', `${(-y * 5).toFixed(2)}deg`);
-    el.style.setProperty('--ry', `${(x * 6).toFixed(2)}deg`);
-    el.style.setProperty('--gx', `${((x + 0.5) * 100).toFixed(1)}%`);
-    el.style.setProperty('--gy', `${((y + 0.5) * 100).toFixed(1)}%`);
-    el.classList.add('tilting');
-  });
-  el.addEventListener('pointerleave', () => { el.classList.remove('tilting'); el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); });
-  return el;
-}
-
-function card(p, { st, openClash, plans, models }) {
+// Project card: the project's own plot plan drawn as a line figure (answers the pointer), then the numbers that matter.
+function card(p, { st, openClash, plans, models, plan }) {
   const dates = p.start || p.finish ? `${fmt.date(p.start)} → ${fmt.date(p.finish)}` : null;
   const stat = (n, label, tone) => h('span', { class: `st ${tone || ''}` }, h('b', {}, n), h('em', {}, label));
-  return tilt(h('a', { class: 'hcard', href: `#${projectRoute(p.id)}` },
+  return h('a', { class: 'hcard', href: `#${projectRoute(p.id)}` },
     h('div', { class: 'cover' },
-      p.thumb ? h('img', { src: p.thumb, alt: '', loading: 'lazy' }) : coverArt(),
+      plan?.objects?.length ? planFigure(plan, { label: `${p.name} plot plan` }) : p.thumb ? h('img', { src: p.thumb, alt: '', loading: 'lazy' }) : planFigure(null),
       h('div', { class: 'tags' },
-        p.sample ? h('span', { class: 'chip glass' }, 'Sample') : null,
-        p.phase ? h('span', { class: 'chip glass dot', style: { '--c': 'var(--cyan)' } }, p.phase) : null),
-      h('i', { class: 'glare', 'aria-hidden': 'true' })),
+        h('span', { class: 'tblock no-i18n', style: { background: 'var(--surface)' } }, h('span', {}, p.code || '—'), p.phase ? h('span', { class: 'on' }, p.phase) : null),
+        p.sample ? h('span', { class: 'chip glass' }, 'Sample') : null)),
     h('div', { class: 'hbody' },
-      h('span', { class: 'code no-i18n' }, p.code || '—'),
       h('h2', { class: 'no-i18n' }, p.name),
       h('p', { class: 'meta' }, [p.facility, dates].filter(Boolean).join('  ·  ') || '—'),
       h('div', { class: 'hprog' },
@@ -73,16 +56,14 @@ function card(p, { st, openClash, plans, models }) {
         stat(st.total, 'Docs'),
         stat(st.overdue, 'Overdue', st.overdue ? 'warn' : ''),
         stat(openClash, 'Open clash', openClash ? 'alert' : '')),
-      h('p', { class: 'meta small' }, `${plans} plot plan · ${models} model${models === 1 ? '' : 's'}`))));
+      h('p', { class: 'meta small' }, `${plans} plot plan · ${models} model${models === 1 ? '' : 's'}`)));
 }
-
-const greeting = () => { const hr = new Date().getHours(); return hr < 11 ? 'Good morning' : hr < 15 ? 'Good day' : hr < 18 ? 'Good afternoon' : 'Good evening'; };
 
 export async function renderHome(main) {
   const page = h('div', { class: 'page home' });
   main.append(page);
   const projects = (await db.all('projects')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
-  const cards = [], due = [];
+  const cards = [], due = [], attn = [];
   let docsAll = 0, overdueAll = 0, clashAll = 0, weighted = 0;
   const today = fmt.today(), soon = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
   for (const p of projects) {
@@ -91,12 +72,15 @@ export async function renderHome(main) {
     const st = docStats(docs);
     docsAll += st.total; overdueAll += st.overdue; clashAll += openClash; weighted += (st.progress || 0) * st.total;
     for (const d of docs) if (statusOf(d.status).w < 100 && d.status !== 'ON HOLD' && d.planDate && d.planDate <= soon) due.push({ d, p });
-    cards.push(card(p, { st, openClash, plans: plans.length, models: models.length }));
+    const plan = plans.slice().sort((a, b) => (b.objects?.length || 0) - (a.objects?.length || 0))[0];
+    cards.push(card(p, { st, openClash, plans: plans.length, models: models.length, plan }));
+    if (st.overdue) attn.push({ n: st.overdue, text: `${st.overdue} overdue deliverable${st.overdue === 1 ? '' : 's'}`, code: p.code || p.name, go: () => { state.docFilter = 'overdue'; go(projectRoute(p.id, 'docs')); } });
+    if (openClash) attn.push({ n: openClash, text: `${openClash} open clash${openClash === 1 ? '' : 'es'}`, code: p.code || p.name, go: () => { state.openPanel = 'clash'; go(projectRoute(p.id, 'review')); } });
   }
 
   if (!projects.length) {
     page.append(h('div', { class: 'hempty' },
-      coverArt(),
+      planFigure(null),
       h('h1', {}, 'No projects yet'),
       h('p', {}, 'Create a project, then add its deliverable list, plot plan PDF and contractor models.'),
       h('div', { class: 'btn-row' },
@@ -117,8 +101,11 @@ export async function renderHome(main) {
 
   page.append(
     h('div', { class: 'hhead' },
-      h('div', {}, h('h1', {}, greeting()), h('p', { class: 'sub' }, `${new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${projects.length} project${projects.length === 1 ? '' : 's'}`)),
+      h('div', {}, h('h1', {}, 'Projects'), h('p', { class: 'sub' }, `${new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${projects.length} project${projects.length === 1 ? '' : 's'}`)),
       h('button', { class: 'btn primary', onclick: newProject }, icon('plus'), 'New project')),
+    attn.length ? h('div', { class: 'attn', role: 'list', 'aria-label': 'Needs attention' },
+      attn.sort((a, b) => b.n - a.n).slice(0, 5).map((a) => h('button', { type: 'button', class: 'attn-row', role: 'listitem', onclick: a.go }, h('i'), h('b', {}, a.text), h('small', { class: 'no-i18n' }, a.code), icon('chevr'))))
+      : h('p', { class: 'attn-ok' }, 'Nothing overdue, no open clashes'),
     h('div', { class: 'stats' },
       stat('Projects', projects.length),
       stat('Deliverables', docsAll),

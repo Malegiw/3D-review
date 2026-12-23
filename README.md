@@ -2,9 +2,11 @@
 
 App review desain 3D untuk proyek fasilitas Oil & Gas: **plot plan 2D (PDF) → model 3D dengan motion**, import model kontraktor, **clash detection**, **MTO volume**, dan **deliverable list** per project. Jalan di **iPhone, iPad, Android, dan laptop** (PWA — bisa di-install ke home screen).
 
-**Tampilan:** 3 tema — *Cloud* (terang, default), *Night* (gelap), *Cyberpunk* (neon klasik) — dan bahasa **Indonesia / English**. Ganti lewat tombol ID/EN dan ikon palet di kanan atas; pilihan tersimpan per perangkat.
+**Tampilan (v0.16):** tema *Terang* (default), *Gelap* dan *Sistem* (ikut perangkat), bahasa **Indonesia / English**. Ganti di Pengaturan (ikon gir); pilihan tersimpan per perangkat. Tema Cyberpunk lama dipensiunkan: pilihan `cyber` yang tersimpan otomatis dibuka sebagai Gelap.
 
-Tema 2026/27: putih *Cloud Dancer* (Pantone 2026), aksen *Transformative Teal* (WGSN 2026), oranye safety hi-vis sebagai satu-satunya warna aksi, font Archivo (lebar untuk judul), panel kaca di atas tampilan 3D.
+Arah desain: ruang gambar stasiun pengumpul. Permukaan grafit netral, satu aksen oranye cat lokasi (hi-vis) untuk yang aktif, dipilih, dipantau atau diukur; warna status hanya untuk status. Ciri khasnya *title block*: kode proyek, fase, skala dan koordinat di sel mono bergaris tipis seperti pojok lembar gambar. Kartu proyek dan ringkasan menampilkan **plot plan proyek itu sendiri** sebagai gambar isometrik garis yang skalanya benar dan merespons pointer (pola dari Hairline). Semua aturan tampilan ada di satu file token: `src/styles/app.css`.
+
+Interaksi baru v0.16: baris **Perlu perhatian** di atas (deliverable terlambat, clash terbuka, tertinggal dari rencana; tiap baris membuka tempat perbaikannya), **menu cepat radial** di 3D (tekan lama / klik kanan objek: Perbesar, Isolasi, Sembunyikan, Section box, Properti), **panel samping yang bisa diubah lebarnya** (seret tepi kiri, lebar disimpan), dan **konfirmasi di tempat** untuk hapus proyek, deliverable dan model.
 
 ## Fitur v0.3
 
@@ -105,11 +107,11 @@ Lokal: `NWD2GLB=/path/nwd2glb node tools/nwd-convert.mjs file.nwd --out converte
 src/
   main.js            shell, routing (#home, #p-<id>-<tab>), boot
   core/              db (IndexedDB), domain (status, kategori, material), xlsx writer, backup, UI helpers,
-                     theme (Cloud/Night/Cyberpunk), i18n + i18n-id (kamus Bahasa Indonesia)
+                     theme (Terang/Gelap/Sistem), i18n + i18n-id (kamus Bahasa Indonesia)
   engine/            viewer (Three.js), pdf + pdfvector (ekstraksi vektor), plotbuild (2D→3D),
                      motion (build-up, orbit, tour), clash (three-mesh-bvh), mto, loaders
-  views/             home, project (overview + docs), plotplan editor, review (3D tools)
-  styles/theme.css   token 3 tema; fonts.css (Archivo, JetBrains Mono — subset Latin)
+  views/             home, project (overview + docs), plotplan editor, review (3D tools), figure (plot plan isometrik)
+  styles/app.css     satu stylesheet: font Geist + Geist Mono (subset Latin), token terang/gelap, semua komponen
 tools/               aps-convert.mjs (APS → SVF → glTF → GLB meshopt), make-sample.mjs
 public/              manifest, service worker, icon, pdf.js fonts/wasm, sample PDF & GLB
 .github/workflows/   deploy.yml (Pages), convert-models.yml (APS)
@@ -136,6 +138,8 @@ public/              manifest, service worker, icon, pdf.js fonts/wasm, sample P
 
 ---
 © 2026 Yan Malegi Diardi. All rights reserved. · Review 3D
+
+Referensi desain: pola interaksi dari Arc, beUI dan Bencho (diport ke CSS/JS biasa, tanpa kode mereka); audit dengan unslop oleh Damir Sokolovsky (@heydamir, CC BY 4.0) dan linter Hallmark. Gambar plot plan (`src/views/figure.js`) mengikuti aturan Hairline oleh Lucas Marques (MIT License, Copyright (c) 2026 Lucas Marques).
 
 
 ## 4D Progress (laporan harian)

@@ -59,9 +59,9 @@ export class GitHubRepo {
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     if (!res.ok) {
-      const hint = res.status === 401 ? 'Token rejected — check it has not expired.'
+      const hint = res.status === 401 ? 'Token rejected: check it has not expired.'
         : res.status === 403 ? 'Token lacks permission for this repository (needs Contents, Actions and Workflows access).'
-          : res.status === 404 ? 'Not found — check the repository name and that the token can access it.' : '';
+          : res.status === 404 ? 'Not found: check the repository name and that the token can access it.' : '';
       throw new GitHubError(res.status, `${data?.message || `GitHub ${res.status}`}${hint ? ` · ${hint}` : ''}`, data);
     }
     return data;
@@ -123,7 +123,7 @@ export class GitHubRepo {
 
   /** Commit a native model into models/incoming/ → triggers the convert workflow. Returns the commit SHA. */
   async uploadModel(blob, fileName, onProgress) {
-    if (blob.size > MAX_UPLOAD + 64) throw new Error(`File is ${(blob.size / 1048576).toFixed(0)} MB — the in-app upload limit is ${MAX_UPLOAD / 1048576} MB. Use “Run workflow” with a download link on GitHub instead.`);
+    if (blob.size > MAX_UPLOAD + 64) throw new Error(`File is ${(blob.size / 1048576).toFixed(0)} MB: the in-app upload limit is ${MAX_UPLOAD / 1048576} MB. Use “Run workflow” with a download link on GitHub instead.`);
     if (blob.size <= 8 * 1048576) return this.putFile(`models/incoming/${fileName}`, toBase64(new Uint8Array(await blob.arrayBuffer())), `Convert ${fileName}`);
     // Large file: many small requests (3 MB each) into models/parts/<name>/NNNN — that path does not trigger the workflow.
     // The final tiny marker models/incoming/<name>.parts does; the workflow then joins the parts back into <name>.

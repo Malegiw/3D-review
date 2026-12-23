@@ -82,8 +82,8 @@ export function mtoResult(res, { onPick, onExport }) {
     h('div', { class: 'mto-title' }, h('h4', {}, 'Result'), h('button', { class: 'btn ghost sm', type: 'button', onclick: onExport }, icon('download'), 'XLSX')),
     h('div', { class: 'mto-cards' }, totalsCard(by.concrete, 'concrete'), totalsCard(by.steel, 'steel')),
     h('div', { class: 'mto-total' }, h('span', {}, 'Total weight'), h('b', {}, `${tonnes(totalWeight)} ton`)),
-    other?.count ? h('p', { class: 'mto-note' }, h('b', {}, `${fmt.int(other.count)} other components`), ' — tanks, vessels, equipment, pipes and buildings are modelled as solid shapes (space, not material), so they are listed but not weighed.') : null,
-    openCount ? h('p', { class: 'mto-note warn' }, h('b', {}, `${fmt.int(openCount)} surfaces without a closed volume`), ' — single-sided panels or pipe walls without ends. Only their area is counted.') : null,
+    other?.count ? h('p', { class: 'mto-note' }, h('b', {}, `${fmt.int(other.count)} other components`), ': tanks, vessels, equipment, pipes and buildings are modelled as solid shapes (space, not material), so they are listed but not weighed.') : null,
+    openCount ? h('p', { class: 'mto-note warn' }, h('b', {}, `${fmt.int(openCount)} surfaces without a closed volume`), ': single-sided panels or pipe walls without ends. Only their area is counted.') : null,
     h('h4', {}, 'Breakdown'),
     tabs, detail);
   draw();

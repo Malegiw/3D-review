@@ -140,7 +140,7 @@ export async function renderPlot(main, project) {
     shapes = res.shapes; texts = res.texts;
     drawShapes(); redraw();
     setHint();
-    if (!shapes.length) toast('No vector outlines found — this looks like a scanned PDF. Trace objects with the Rect / Circle / Polygon tools.', 'warn', 'Raster PDF');
+    if (!shapes.length) toast('No vector outlines found: this looks like a scanned PDF. Trace objects with the Rect / Circle / Polygon tools.', 'warn', 'Raster PDF');
     else toast(`${shapes.length} outlines · ${texts.length} text labels detected.`, 'ok', 'Vectors');
   }
 
@@ -309,7 +309,7 @@ export async function renderPlot(main, project) {
       draft && (draft.type === 'poly' || draft.type === 'line') ? h('button', { class: 'btn sm mag', onclick: finishPoly }, icon('check'), 'Finish') : null,
       plan && pdfDoc?.numPages > 1 ? h('select', { class: 'inp', style: { width: 'auto', minHeight: '32px' }, 'aria-label': 'Page', onchange: async (e) => { plan.page = +e.target.value; savePlan(); await loadPdf(); } },
         Array.from({ length: pdfDoc.numPages }, (_, i) => h('option', { value: i + 1, selected: plan.page === i + 1 }, `Page ${i + 1}`))) : null,
-      plan ? h('span', { class: 'chip', style: { '--c': 'var(--cyan)' }, title: 'Drawing scale' }, plan.scaleNote || `1:${ratioFromScale(plan.scale)}`) : null,
+      plan ? h('span', { class: 'tblock', title: 'Drawing scale' }, h('span', { class: 'tk' }, 'Scale'), h('span', { class: 'no-i18n' }, plan.scaleNote || `1:${ratioFromScale(plan.scale)}`)) : null,
       h('span', { style: { flex: 1 } }),
       plan ? h('button', { class: 'btn primary sm', onclick: generate }, icon('cube'), 'Generate 3D') : null,
     ].filter(Boolean));

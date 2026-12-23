@@ -1,17 +1,17 @@
 // Settings dialog: look & language, installing the app, supported files, backup restore, about.
 // Things the person needs once (install on iPad, file formats) live here instead of on the first page.
 import { h, icon, modal, toast, pickFiles } from '../core/ui.js';
-import { THEMES, getTheme, setTheme } from '../core/theme.js';
+import { THEMES, getChoice, setTheme } from '../core/theme.js';
 import { LANGS, currentLang, setLang } from '../core/i18n.js';
 import { importProject } from '../core/store.js';
 import { VERSION, COPYRIGHT, go, projectRoute } from '../core/app.js';
 import { soundOn, setSound } from '../core/sound.js';
 
-// a tiny picture of each theme: page, a card on it, the accent and the 3D pick colour
+// a tiny picture of each theme: page, a card on it, the accent; "System" shows both halves
 const SWATCH = {
-  cloud: 'radial-gradient(circle at 78% 34%, #ef6a1f 0 7%, transparent 7.5%), linear-gradient(90deg, transparent 18%, #0f766e 18% 44%, transparent 44%) 0 72% / 100% 12% no-repeat, linear-gradient(#ffffff, #ffffff) 12% 50% / 64% 70% no-repeat, #e9eded',
-  night: 'radial-gradient(circle at 78% 34%, #ff7d3a 0 7%, transparent 7.5%), linear-gradient(90deg, transparent 18%, #5cd0bf 18% 44%, transparent 44%) 0 72% / 100% 12% no-repeat, linear-gradient(#1d2426, #1d2426) 12% 50% / 64% 70% no-repeat, #0d1112',
-  cyber: 'linear-gradient(135deg, #07060c 50%, #00f0ff 50% 80%, #ff2fd0 80%)',
+  cloud: 'radial-gradient(circle at 78% 34%, #ea580c 0 7%, transparent 7.5%), linear-gradient(90deg, transparent 18%, #14191f 18% 44%, transparent 44%) 0 72% / 100% 8% no-repeat, linear-gradient(#ffffff, #ffffff) 12% 50% / 64% 70% no-repeat, #eceef0',
+  night: 'radial-gradient(circle at 78% 34%, #ff7a3d 0 7%, transparent 7.5%), linear-gradient(90deg, transparent 18%, #e7eaed 18% 44%, transparent 44%) 0 72% / 100% 8% no-repeat, linear-gradient(#1b1f23, #1b1f23) 12% 50% / 64% 70% no-repeat, #0e1012',
+  auto: 'linear-gradient(90deg, #eceef0 0 50%, #0e1012 50%), #eceef0',
 };
 
 const platform = () => {
@@ -38,13 +38,13 @@ export function openSettings({ onLang } = {}) {
   const themeRow = h('div', { class: 'set-themes', role: 'group', 'aria-label': 'Theme' });
   const paintThemes = () => {
     themeRow.replaceChildren(...THEMES.map((th) => h('button', {
-      type: 'button', class: `set-theme ${th.id === getTheme() ? 'on' : ''}`, 'aria-pressed': String(th.id === getTheme()),
+      type: 'button', class: `set-theme ${th.id === getChoice() ? 'on' : ''}`, 'aria-pressed': String(th.id === getChoice()),
       onclick: (e) => switchTheme(th.id, e),
     }, h('span', { class: 'sw', style: { background: SWATCH[th.id] } }), h('b', {}, th.label), h('small', {}, th.hint))));
   };
   // the new theme opens as a circle from the tapped swatch (View Transitions); instant when motion is reduced
   const switchTheme = (id, e) => {
-    if (id === getTheme()) return;
+    if (id === getChoice()) return;
     const run = () => { setTheme(id); paintThemes(); };
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!document.startViewTransition || reduce || !e) return run();

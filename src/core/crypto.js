@@ -27,7 +27,7 @@ export async function decryptBytes(bytes, keyB64) {
   try {
     return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.subarray(4, 16) }, await aesKey(keyB64, 'decrypt'), u8.subarray(16)));
   } catch {
-    throw new Error('Decryption failed — the encryption key on this device does not match the repository key (NEXUS_KEY).');
+    throw new Error('Decryption failed: the encryption key on this device does not match the repository key (NEXUS_KEY).');
   }
 }
 export async function encryptBlob(blob, keyB64) { return new Blob([await encryptBytes(new Uint8Array(await blob.arrayBuffer()), keyB64)]); }
