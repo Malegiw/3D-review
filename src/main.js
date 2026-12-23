@@ -1,16 +1,7 @@
-import '@fontsource/orbitron/500.css';
-import '@fontsource/orbitron/700.css';
-import '@fontsource/orbitron/900.css';
-import '@fontsource/rajdhani/500.css';
-import '@fontsource/rajdhani/600.css';
-import '@fontsource/rajdhani/700.css';
-import '@fontsource/share-tech-mono/400.css';
-import './styles/fonts.css';
-import './styles/theme.css';
-import './styles/shell.css';
+import './styles/app.css';
 
 import { h, icon, logoMark, toast, popover } from './core/ui.js';
-import { getTheme, applyTheme } from './core/theme.js';
+import { applyTheme } from './core/theme.js';
 import { startI18n } from './core/i18n.js';
 import { db, requestPersistence } from './core/db.js';
 import { seedSample } from './core/store.js';
@@ -67,7 +58,7 @@ function applySide(route) {
 }
 
 function storage() {
-  return h('div', { class: 'store', title: db.persistent ? 'Data is stored on this device' : 'Storage unavailable — data lives only in this tab' },
+  return h('div', { class: 'store', title: db.persistent ? 'Data is stored on this device' : 'Storage unavailable: data lives only in this tab' },
     h('i', { class: 'sys-dot', style: db.persistent ? null : { background: 'var(--yellow)' } }), h('span', { class: 'side-txt' }, db.persistent ? 'Saved on this device' : 'Memory only'));
 }
 
@@ -89,7 +80,7 @@ function renderSide(route) {
   side.replaceChildren(...[
     h('div', { class: 'side-top' },
       h('a', { class: 'brand', href: '#home', 'aria-label': 'Review 3D home' }, logoMark(),
-        h('span', { class: 'side-txt brand-txt' }, h('span', { class: 'logo-text glitch no-i18n', 'data-t': 'REVIEW//3D' }, h('b', {}, 'Review'), h('i', {}, '//'), h('span', { class: 'logo-3d' }, '3D')), h('small', { class: 'logo-sub' }, 'by Yan Malegi Diardi'))),
+        h('span', { class: 'side-txt brand-txt' }, h('span', { class: 'logo-text no-i18n' }, h('b', {}, 'Review'), h('span', { class: 'logo-3d' }, '3D')), h('small', { class: 'logo-sub' }, 'by Yan Malegi Diardi'))),
       h('button', { type: 'button', class: 'side-btn collapse', 'aria-label': 'Collapse sidebar', title: 'Collapse sidebar', onclick: toggleSide }, icon('panel'))),
     h('button', { type: 'button', class: 'side-search', onclick: palette, title: `Search (${isMac ? '⌘' : 'Ctrl'} K)` }, icon('search'), h('span', { class: 'side-txt' }, 'Search'), h('kbd', { class: 'side-txt no-i18n' }, isMac ? '⌘K' : 'Ctrl K')),
     p ? h('button', { type: 'button', class: 'proj-switch', onclick: (e) => projectSwitch(e.currentTarget), title: p.name },
@@ -147,19 +138,6 @@ async function route_() {
   }
 }
 
-function boot() {
-  const lines = ['REVIEW//3D v' + VERSION + ' · © ' + YEAR + ' YAN MALEGI DIARDI', '> mounting local datastore ........ OK', '> calibrating neon grid ........... OK', '> loading geometry kernel ......... OK', '> SYSTEM ONLINE'];
-  const pre = h('pre', {});
-  const el = h('div', { class: 'boot no-i18n' }, pre);
-  document.body.append(el);
-  let i = 0;
-  const step = () => {
-    if (i < lines.length) { pre.textContent += (i ? '\n' : '') + lines[i++]; setTimeout(step, 110); }
-    else setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, 220);
-  };
-  step();
-}
-
 // conversions on GitHub show up in the island while they run
 const JOB_BUSY = new Set(['uploading', 'queued', 'running', 'downloading']);
 window.addEventListener('nexus:jobs', (e) => {
@@ -186,9 +164,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 (async function start() {
-  let seen = false;
-  try { seen = sessionStorage.getItem('nx-boot') === '1'; sessionStorage.setItem('nx-boot', '1'); } catch { /* sandboxed */ }
-  if (!seen && getTheme() === 'cyber' && !matchMedia('(prefers-reduced-motion: reduce)').matches) boot();
   requestPersistence();
   try {
     const projects = await db.all('projects');
@@ -197,7 +172,6 @@ document.addEventListener('keydown', (e) => {
   window.addEventListener('hashchange', route_);
   await route_();
   ensurePoller(); // resume conversions that were running on GitHub while the app was closed
-  if (getTheme() === 'cyber') setTimeout(() => document.querySelector('.logo-text')?.classList.add('run'), 900);
   if ('serviceWorker' in navigator && location.protocol === 'https:' && window.self === window.top) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

@@ -1,32 +1,27 @@
-// Visual themes. "cloud" (Light) and "night" (Dark) follow the 2026/27 direction: calm neutral surfaces, a teal accent
-// for what is active or selected, and safety orange only for what is picked or measured in 3D.
-// "cyber" keeps the original neon control-room look.
+// Visual themes: "cloud" (Light) and "night" (Dark) share one graphite ramp and one accent, site orange, for what is
+// active, selected, picked or measured. "auto" follows the system setting. The old neon theme was retired; a saved
+// "cyber" choice still loads and opens as Dark, so nobody's setting is lost.
 const KEY = 'r3d-theme';
 
 export const THEMES = [
-  { id: 'cloud', label: 'Light', hint: 'Calm, for daylight' },
+  { id: 'cloud', label: 'Light', hint: 'Drafting film, for daylight' },
   { id: 'night', label: 'Dark', hint: 'Graphite, for the evening' },
-  { id: 'cyber', label: 'Cyberpunk', hint: 'Neon classic' },
+  { id: 'auto', label: 'System', hint: 'Follows the device' },
 ];
 
 /** Colours the 3D engine cannot read from CSS. */
 export const VIEW3D = {
   cloud: {
-    bg: ['#f8fafa', '#d8dfdf'], gridMinor: 0xc3cdcd, gridMajor: 0x83a09d, gridOpacity: [0.55, 0.7],
-    sel: 0xef6a1f, selEmissive: 0x7a2a00, xray: 0x0f766e, hemi: [0xffffff, 0x7d8a86, 1.15], sun: 1.6, env: 0.6,
-    edge: 0x0b4440, edgeOpacity: 0.32, beam: 0xef6a1f, beamBlend: 'normal', measure: 0xe0601a, box: 0x0f766e,
-    ground: [10, 79, 77, 0, 215],
+    bg: ['#fafbfb', '#dde1e5'], gridMinor: 0xc9ced3, gridMajor: 0x8a939c, gridOpacity: [0.55, 0.7],
+    sel: 0xea580c, selEmissive: 0x7a2a00, xray: 0x5b6b7a, hemi: [0xffffff, 0x80878e, 1.15], sun: 1.6, env: 0.6,
+    edge: 0x1d252d, edgeOpacity: 0.3, beam: 0xea580c, beamBlend: 'normal', measure: 0xea580c, box: 0x48515b,
+    ground: [20, 26, 33, 0, 215],
   },
   night: {
-    bg: ['#1b2325', '#090c0d'], gridMinor: 0x1e2a2c, gridMajor: 0x3b726b, gridOpacity: [0.5, 0.6],
-    sel: 0xff7d3a, selEmissive: 0xb54300, xray: 0x5cd0bf, hemi: [0xe2f2ef, 0x1a2222, 1.05], sun: 1.5, env: 0.55,
-    edge: 0xa6e6dc, edgeOpacity: 0.38, beam: 0xff7d3a, beamBlend: 'add', measure: 0xffb347, box: 0x5cd0bf,
-    ground: [126, 226, 212, 6, 200],
-  },
-  cyber: {
-    bg: ['#05040a', '#05040a'], gridMinor: 0x0e3a4c, gridMajor: 0x00b8c8, gridOpacity: [0.35, 0.45],
-    sel: 0x00f0ff, selEmissive: 0x00a8c0, xray: 0x00f0ff, hemi: [0xbfe9ff, 0x2a1038, 1.1], sun: 1.5, env: 0.55,
-    edge: 0xbff9ff, edgeOpacity: 0.55, beam: 0xff2fd0, beamBlend: 'add', measure: 0xf7ef00, box: 0xff2fd0,
+    bg: ['#1d2125', '#0b0d0f'], gridMinor: 0x23282d, gridMajor: 0x4f5861, gridOpacity: [0.5, 0.6],
+    sel: 0xff7a3d, selEmissive: 0xb54300, xray: 0x8fa0b0, hemi: [0xeef1f4, 0x1c2024, 1.05], sun: 1.5, env: 0.55,
+    edge: 0xc9d1d9, edgeOpacity: 0.34, beam: 0xff7a3d, beamBlend: 'add', measure: 0xffa066, box: 0xa7aeb6,
+    ground: [215, 222, 230, 6, 200],
   },
 };
 
@@ -37,12 +32,20 @@ const CAT_COLORS = {
 };
 export const catColor = (cat, fallback, id = getTheme()) => CAT_COLORS[id]?.[cat] || fallback;
 
-const META = { cloud: '#f3f5f5', night: '#0d1112', cyber: '#07060c' };
+const META = { cloud: '#f5f6f7', night: '#0e1012' };
+const dark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 
-export function getTheme() {
+/** What the person chose: cloud, night or auto (a saved "cyber" counts as night). */
+export function getChoice() {
   let t = null;
   try { t = localStorage.getItem(KEY); } catch { /* storage blocked */ }
+  if (t === 'cyber') return 'night';
   return THEMES.some((x) => x.id === t) ? t : 'cloud';
+}
+/** The theme on screen: cloud or night. */
+export function getTheme() {
+  const c = getChoice();
+  return c === 'auto' ? (dark() ? 'night' : 'cloud') : c;
 }
 export const view3d = (id = getTheme()) => VIEW3D[id] || VIEW3D.cloud;
 
@@ -50,12 +53,23 @@ export function applyTheme(id = getTheme()) {
   const root = document.documentElement;
   root.dataset.theme = id;
   root.style.colorScheme = id === 'cloud' ? 'light' : 'dark';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', META[id]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', META[id] || META.cloud);
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', id === 'cloud' ? 'light' : 'dark');
 }
 
-export function setTheme(id) {
-  try { localStorage.setItem(KEY, id); } catch { /* storage blocked */ }
+export function setTheme(choice) {
+  try { localStorage.setItem(KEY, choice); } catch { /* storage blocked */ }
+  const id = getTheme();
   applyTheme(id);
   window.dispatchEvent(new CustomEvent('r3d:theme', { detail: id }));
+}
+
+// "System" follows the device when it switches between light and dark
+if (typeof matchMedia === 'function') {
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+    if (getChoice() !== 'auto') return;
+    const id = getTheme();
+    applyTheme(id);
+    window.dispatchEvent(new CustomEvent('r3d:theme', { detail: id }));
+  });
 }

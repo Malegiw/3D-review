@@ -1,4 +1,6 @@
-import { h, icon, toast, formDialog, confirmDialog, pickFiles, download, fmt, uid, countUp, holdButton, popover } from '../core/ui.js';
+import { h, icon, toast, formDialog, pickFiles, download, fmt, uid, countUp, inlineConfirm, popover } from '../core/ui.js';
+import { planFigure } from './figure.js';
+import { CATS } from '../core/domain.js';
 import { sCurveData, sCurve, statusDonut, barList } from './charts.js';
 import { db } from '../core/db.js';
 import { DOC_STATUS, REVIEW_CODES, DISCIPLINES, DOC_TYPES, statusOf, docStats, isOverdue } from '../core/domain.js';
@@ -28,18 +30,27 @@ export async function renderOverview(main, project) {
   const gap = curve ? curve.actual - curve.planned : 0;
 
   const stat = (label, value, opts = {}) => h('div', { class: `stat ${opts.tone || ''}` }, h('span', { class: 'stat-l' }, label), countUp(h('b', { class: 'stat-v' }), value, opts), opts.note ? h('small', { class: 'stat-n' }, opts.note) : null);
-  const del = holdButton({ label: 'Hold to delete', onConfirm: async () => {
+  const del = inlineConfirm({ label: 'Delete', question: 'Delete this project and all its data?', onConfirm: async () => {
     await db.deleteProject(project.id);
     if (state.viewerProject === project.id) { state.viewer?.clear(); state.viewerProject = null; }
     toast('Project deleted.', 'ok');
     go('home');
   } });
+  // problems first: each row opens the place that fixes it
+  const attn = [
+    st.overdue ? { c: 'var(--red)', text: `${st.overdue} overdue deliverable${st.overdue === 1 ? '' : 's'}`, meta: 'Docs', go: () => { state.docFilter = 'overdue'; go(projectRoute(project.id, 'docs')); } } : null,
+    openClash ? { c: 'var(--red)', text: `${openClash} open clash${openClash === 1 ? '' : 'es'}`, meta: '3D review', go: () => { state.openPanel = 'clash'; go(projectRoute(project.id, 'review')); } } : null,
+    curve && curve.actual - curve.planned < -0.5 ? { c: 'var(--yellow)', text: `${fmt.num(Math.abs(curve.actual - curve.planned), 0)}% behind plan`, meta: 'S-curve', go: () => document.querySelector('.ov-curve')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }) } : null,
+  ].filter(Boolean);
+  const plan = plans.slice().sort((a, b) => (b.objects?.length || 0) - (a.objects?.length || 0))[0];
+  const nObj = plans.reduce((n, p) => n + (p.objects?.length || 0), 0);
+  const tally = plan ? Object.entries((plan.objects || []).reduce((m, o) => { m[o.cat] = (m[o.cat] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 4) : [];
 
   page.append(
     h('div', { class: 'page-head' },
       h('div', {}, h('h1', { class: 'no-i18n' }, project.name),
         h('div', { class: 'head-meta' },
-          h('span', { class: 'head-tags' }, h('span', { class: 'chip code no-i18n' }, project.code || 'Project'), project.phase ? h('span', { class: 'chip dot', style: { '--c': 'var(--cyan)' } }, project.phase) : null),
+          h('span', { class: 'tblock no-i18n' }, h('span', {}, project.code || 'Project'), project.phase ? h('span', { class: 'on' }, project.phase) : null),
           h('span', {}, project.facility || '—'), h('span', {}, `Client ${project.client || '—'}`), h('span', {}, `Contractor ${project.contractor || '—'}`), h('span', {}, `${fmt.date(project.start)} → ${fmt.date(project.finish)}`))),
       h('div', { class: 'btn-row' },
         h('button', { class: 'btn ghost sm', onclick: async () => {
@@ -57,6 +68,7 @@ export async function renderOverview(main, project) {
           toast(`Backup ready (${fmt.bytes(blob.size)}).`, 'ok');
         } }, icon('download'), 'Backup'),
         del)),
+    attn.length ? h('div', { class: 'attn', role: 'list', 'aria-label': 'Needs attention' }, attn.map((a) => h('button', { type: 'button', class: 'attn-row', role: 'listitem', style: { '--c': a.c }, onclick: a.go }, h('i'), h('b', {}, a.text), h('small', {}, a.meta), icon('chevr')))) : null,
     h('div', { class: 'stats' },
       stat('Deliverables', st.total),
       stat('Weighted progress', st.progress || 0, { suffix: '%', tone: 'accent' }),
@@ -64,7 +76,7 @@ export async function renderOverview(main, project) {
       stat('Overdue', st.overdue, { tone: st.overdue ? 'bad' : '' }),
       stat('Models + plot plans', models.length + plans.length),
       stat('Open clashes', openClash, { tone: openClash ? 'warn' : '' })),
-    curve ? h('section', { class: 'panel' },
+    curve ? h('section', { class: 'panel ov-curve' },
       h('div', { class: 'panel-title' },
         h('div', {}, h('h3', {}, 'Progress S-curve'), h('p', { class: 'sub', style: { marginTop: '4px' } }, 'Cumulative weighted progress, planned against actual.')),
         h('div', { class: 'ch-legend' },
@@ -83,7 +95,13 @@ export async function renderOverview(main, project) {
           h('span', { class: 'chip', style: { '--c': statusOf(d.status).c } }, statusOf(d.status).s), h('div', { class: 'nm' }, h('span', { class: 'no-i18n' }, d.title), h('small', { class: 'no-i18n' }, d.docNo)),
           h('span', { class: `due ${isOverdue(d) ? 'late' : ''}` }, fmt.date(d.planDate))))) : h('p', { class: 'dim2' }, 'Nothing pending.')),
       h('div', { class: 'col' },
-        h('a', { class: 'panel pcard go', href: `#${projectRoute(project.id, 'plot')}` }, h('span', { class: 'go-ic' }, icon('map')), h('div', {}, h('h3', {}, plans.length ? `${plans.length} plot plan${plans.length > 1 ? 's' : ''} · ${plans.reduce((n, p) => n + (p.objects?.length || 0), 0)} objects` : 'Upload a plot plan PDF'), h('p', { class: 'sub' }, 'Pick outlines from the PDF, set heights, generate the 3D model with build-up motion.')), icon('arrowr', 'go-arrow')),
+        plan?.objects?.length ? h('section', { class: 'panel ov-plan' },
+          planFigure(plan, { label: `${plan.name}, ${plan.objects.length} objects` }),
+          h('div', { class: 'ov-plan-side' },
+            h('div', { class: 'panel-title', style: { marginBottom: 0 } }, h('div', {}, h('h3', {}, `${plans.length} plot plan${plans.length > 1 ? 's' : ''} · ${nObj} objects`), h('p', { class: 'sub', style: { marginTop: '4px' } }, 'Point at an object to read its tag and height.')),
+              h('a', { class: 'btn sm', href: `#${projectRoute(project.id, 'plot')}` }, 'Open', icon('arrowr'))),
+            h('div', { class: 'head-meta' }, tally.map(([c, n]) => h('span', {}, h('span', {}, CATS[c]?.label || c), ' ', h('b', { class: 'mono', style: { color: 'var(--fg)', fontWeight: 500 } }, String(n))))))) :
+        h('a', { class: 'panel pcard go', href: `#${projectRoute(project.id, 'plot')}` }, h('span', { class: 'go-ic' }, icon('map')), h('div', {}, h('h3', {}, plans.length ? `${plans.length} plot plan${plans.length > 1 ? 's' : ''} · ${nObj} objects` : 'Upload a plot plan PDF'), h('p', { class: 'sub' }, 'Pick outlines from the PDF, set heights, generate the 3D model with build-up motion.')), icon('arrowr', 'go-arrow')),
         h('a', { class: 'panel pcard go', href: `#${projectRoute(project.id, 'review')}` }, h('span', { class: 'go-ic' }, icon('cube')), h('div', {}, h('h3', {}, `${models.length} contractor model${models.length === 1 ? '' : 's'} · ${clashes.length} clash results`), h('p', { class: 'sub' }, 'Federated view, section box, measure, viewpoints, clash detection and MTO.')), icon('arrowr', 'go-arrow')))),
   );
 }
@@ -117,8 +135,9 @@ export async function renderDocs(main, project) {
   const page = h('div', { class: 'page' });
   main.append(page);
   let docs = await db.byProject('deliverables', project.id);
-  const f = { q: state.docQuery || '', status: '', disc: '' };
+  const f = { q: state.docQuery || '', status: '', disc: '', overdue: state.docFilter === 'overdue' };
   state.docQuery = null; // set by search / dashboard links to open the list filtered on one document
+  state.docFilter = null; // set by "needs attention" rows: open the list on overdue documents
   const tbody = h('tbody');
   const summary = h('div', { class: 'mono dim', style: { fontSize: '12px' } });
 
@@ -133,7 +152,7 @@ export async function renderDocs(main, project) {
 
   function draw() {
     const q = f.q.toLowerCase();
-    const list = docs.filter((d) => (!f.status || d.status === f.status) && (!f.disc || d.discipline === f.disc) && (!q || `${d.docNo} ${d.title} ${d.pic} ${d.remarks}`.toLowerCase().includes(q)))
+    const list = docs.filter((d) => (!f.overdue || isOverdue(d)) && (!f.status || d.status === f.status) && (!f.disc || d.discipline === f.disc) && (!q || `${d.docNo} ${d.title} ${d.pic} ${d.remarks}`.toLowerCase().includes(q)))
       .sort((a, b) => (a.docNo || '').localeCompare(b.docNo || ''));
     tbody.innerHTML = '';
     for (const d of list) {
@@ -163,12 +182,11 @@ export async function renderDocs(main, project) {
         h('td', { 'data-l': 'PIC' }, d.pic || '—'),
         h('td', { 'data-l': '' }, h('div', { class: 'btn-row', style: { flexWrap: 'nowrap', justifyContent: 'flex-end' } },
           h('button', { class: 'btn sm icon ghost', 'aria-label': 'Edit', onclick: () => edit(d) }, icon('edit')),
-          h('button', { class: 'btn sm icon danger', 'aria-label': 'Delete', onclick: async () => {
-            if (!await confirmDialog(`Delete ${d.docNo}?`, { danger: true, okLabel: 'Delete' })) return;
+          inlineConfirm({ aria: 'Delete', question: `Delete ${d.docNo}?`, onConfirm: async () => {
             await db.del('deliverables', d.id); docs = docs.filter((x) => x !== d); draw();
-          } }, icon('trash'))))));
+          } })))));
     }
-    if (!list.length) tbody.append(h('tr', {}, h('td', { colspan: 11, class: 'dim2', style: { textAlign: 'center', padding: '28px' } }, docs.length ? 'No documents match the filter.' : 'No deliverables yet — add one or import a CSV.')));
+    if (!list.length) tbody.append(h('tr', {}, h('td', { colspan: 11, class: 'dim2', style: { textAlign: 'center', padding: '28px' } }, docs.length ? 'No documents match the filter.' : 'No deliverables yet: add one or import a CSV.')));
     const st = docStats(docs);
     summary.textContent = `${list.length} of ${docs.length} shown · progress ${fmt.pct(st.progress)} · overdue ${st.overdue}`;
   }
@@ -226,7 +244,8 @@ export async function renderDocs(main, project) {
     h('div', { class: 'panel', style: { padding: '12px' } }, h('div', { class: 'form-grid' },
       h('div', { class: 'field' }, h('label', { for: 'dq' }, 'Search'), h('input', { class: 'inp', id: 'dq', type: 'search', value: f.q, placeholder: 'Doc no, title, PIC…', oninput: (e) => { f.q = e.target.value; draw(); } })),
       h('div', { class: 'field' }, h('label', { for: 'ds' }, 'Status'), h('select', { class: 'inp', id: 'ds', onchange: (e) => { f.status = e.target.value; draw(); } }, h('option', { value: '' }, 'All'), DOC_STATUS.map((s) => h('option', { value: s.v }, s.s)))),
-      h('div', { class: 'field' }, h('label', { for: 'dd' }, 'Discipline'), h('select', { class: 'inp', id: 'dd', onchange: (e) => { f.disc = e.target.value; draw(); } }, h('option', { value: '' }, 'All'), DISCIPLINES.map((s) => h('option', { value: s }, s)))))),
+      h('div', { class: 'field' }, h('label', { for: 'dd' }, 'Discipline'), h('select', { class: 'inp', id: 'dd', onchange: (e) => { f.disc = e.target.value; draw(); } }, h('option', { value: '' }, 'All'), DISCIPLINES.map((s) => h('option', { value: s }, s)))),
+      h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Show'), h('label', { class: 'check', style: { minHeight: '40px' } }, h('input', { type: 'checkbox', checked: f.overdue, onchange: (e) => { f.overdue = e.target.checked; draw(); } }), 'Overdue only')))),
     h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl cards' },
       h('thead', {}, h('tr', {}, ['Doc No', 'Title', 'Disc.', 'Type', 'Rev', 'Status', 'Review', 'Plan', 'Actual', 'PIC', ''].map((x) => h('th', {}, x)))), tbody)),
   );

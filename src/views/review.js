@@ -1,6 +1,6 @@
 // 3D review workspace: federated plot plan + contractor models, Navisworks-style tools.
 import * as THREE from 'three';
-import { h, icon, toast, modal, formDialog, confirmDialog, pickFiles, download, fmt, uid } from '../core/ui.js';
+import { h, icon, toast, modal, formDialog, confirmDialog, pickFiles, download, fmt, uid, inlineConfirm } from '../core/ui.js';
 import { db } from '../core/db.js';
 import { MATERIALS, UNIT_SCALE, CATS, guessMaterial } from '../core/domain.js';
 import { buildXlsx } from '../core/xlsx.js';
@@ -32,6 +32,7 @@ export async function renderReview(main, project) {
   }
   try { const r = localStorage.getItem('r3d-selres'); if (['part', 'component', 'item'].includes(r)) viewer.selectRes = r; } catch { /* storage blocked */ }
   const root = h('div', { class: 'v3' });
+  try { const w = +localStorage.getItem('r3d-drawer-w'); if (w >= 320 && w <= 720) root.style.setProperty('--drawer-w', `${w}px`); } catch { /* storage blocked */ }
   main.append(root);
   viewer.mount(root);
   let panel = null;
@@ -178,8 +179,32 @@ export async function renderReview(main, project) {
         h('button', { type: 'button', class: 'drawer-grip', 'aria-label': 'Collapse panel', onclick: toggle }),
         h('div', { class: 'drawer-title', onclick: () => { if (window.innerWidth <= 760) toggle(); } }, h('h3', {}, title), eyebrow ? h('p', { class: 'sub' }, eyebrow) : null),
         h('button', { class: 'btn sm icon ghost', 'aria-label': 'Close panel', onclick: () => { drawer.classList.remove('min'); openPanel(null); } }, icon('x'))),
-      h('div', { class: 'drawer-body' }, body));
+      h('div', { class: 'drawer-body' }, body),
+      sizeHandle());
     sheetDrag(drawer.querySelector('.drawer-head'));
+  }
+  // side sheet width (Bencho resizable panels): drag the left edge, or use the arrow keys on it
+  function sizeHandle() {
+    const b = h('button', { type: 'button', class: 'drawer-size', 'aria-label': 'Resize panel', title: 'Resize panel' });
+    const setW = (w, save) => {
+      const host = root.getBoundingClientRect().width;
+      w = Math.round(Math.max(320, Math.min(720, host - 200, w)));
+      root.style.setProperty('--drawer-w', `${w}px`);
+      updateInset();
+      if (save) try { localStorage.setItem('r3d-drawer-w', String(w)); } catch { /* storage blocked */ }
+    };
+    let x0 = 0, w0 = 0, on = false;
+    b.addEventListener('pointerdown', (e) => { on = true; x0 = e.clientX; w0 = drawer.getBoundingClientRect().width; drawer.classList.add('sizing'); b.setPointerCapture(e.pointerId); e.preventDefault(); });
+    b.addEventListener('pointermove', (e) => { if (on) setW(w0 + (x0 - e.clientX)); });
+    const end = () => { if (!on) return; on = false; drawer.classList.remove('sizing'); setW(drawer.getBoundingClientRect().width, true); };
+    b.addEventListener('pointerup', end);
+    b.addEventListener('pointercancel', end);
+    b.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      setW(drawer.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 24 : -24), true);
+    });
+    return b;
   }
   function renderPanel() {
     ({ layers: pLayers, info: pInfo, measure: pMeasure, section: pSection, views: pViews, clash: pClash, mto: pMTO, prog: () => p4d.render(), motion: pMotion }[panel] || (() => {}))();
@@ -234,9 +259,9 @@ export async function renderReview(main, project) {
       try {
         const job = await startConversion(project.id, f, { onExisting: askExisting });
         if (!job) continue;
-        if (job.existing) toast(`${f.name} was already converted — added from the repository.`, 'ok', 'Model ready');
+        if (job.existing) toast(`${f.name} was already converted: added from the repository.`, 'ok', 'Model ready');
         else if (job.status === 'failed') toast(job.message, 'err', 'Upload failed');
-        else toast(`${f.name} is converting on GitHub. It appears here automatically when ready — you can keep working.`, 'ok', 'Converting');
+        else toast(`${f.name} is converting on GitHub. It appears here automatically when ready: you can keep working.`, 'ok', 'Converting');
       } catch (e) { toast(e.message, 'err'); }
     }
   }
@@ -325,7 +350,7 @@ export async function renderReview(main, project) {
     if (Math.hypot(c.x, c.z) > Math.max(25, 0.25 * Math.max(size.x, size.z))) {
       rec.transform = { dx: -Math.round(c.x), dy: t.dy || 0, dz: -Math.round(c.z), rotY: 0 };
       viewer.applyLayerTransform(L.id, { transform: rec.transform });
-      toast(`${rec.name}: model was ${fmt.int(Math.hypot(c.x, c.z))} m from the plot plan — moved onto it. Fine-tune in layer settings.`, 'info', 'Auto-placed');
+      toast(`${rec.name} was ${fmt.int(Math.hypot(c.x, c.z))} m from the plot plan, so it was moved onto it. Fine-tune in layer settings.`, 'info', 'Auto-placed');
     }
     await db.put('models', rec);
     viewer.layersVer[L.id] = rec.updated;
@@ -379,7 +404,7 @@ export async function renderReview(main, project) {
             multi ? h('i', { class: `tw ${isOpen ? 'open' : ''}`, onclick: (e) => { e.stopPropagation(); if (isOpen) open.delete(it.key); else open.add(it.key); drawTree(q); } }) : h('i', { class: 'tw none' })));
           if (isOpen) for (const ck of it.comps) { const c = L.comps.get(ck); tree.append(row(c.name.replace(/ of .*$/, ''), `${c.meshes.length} part${c.meshes.length > 1 ? 's' : ''}`, c.meshes, `leaf ${ck === selComp ? 'on' : ''}`)); }
         }
-        if (items.length > LIMIT) tree.append(h('div', { class: 'tree-more' }, `+${items.length - LIMIT} more — refine the search`));
+        if (items.length > LIMIT) tree.append(h('div', { class: 'tree-more' }, `+${items.length - LIMIT} more: refine the search`));
       }
       if (ql) {
         const found = viewer.findObjects(ql, 60);
@@ -390,7 +415,7 @@ export async function renderReview(main, project) {
             tree.append(h('button', { class: `hit ${cur && cur.mesh === x.mesh && cur.k === x.k ? 'on' : ''}`, title: x.name, onclick: () => { viewer.selectObject(x.mesh, x.k); viewer.fit(viewer.selectionTargets()); } },
               h('span', { class: 'tn no-i18n' }, x.name), h('small', { class: 'no-i18n' }, x.layer)));
           }
-          if (found.total > found.items.length) tree.append(h('div', { class: 'tree-more' }, `+${fmt.int(found.total - found.items.length)} more — refine the search`));
+          if (found.total > found.items.length) tree.append(h('div', { class: 'tree-more' }, `+${fmt.int(found.total - found.items.length)} more: refine the search`));
         }
       }
       if (!tree.childNodes.length) tree.append(h('div', { class: 'tree-more' }, 'No objects.'));
@@ -419,10 +444,9 @@ export async function renderReview(main, project) {
         L.kind === 'import' ? h('div', { class: 'btn-row', style: { flexWrap: 'nowrap', gap: '4px' } },
           h('button', { class: 'btn sm icon ghost', 'aria-label': 'Layer settings', onclick: () => layerSettings(L) }, icon('gear')),
           h('button', { class: 'btn sm icon ghost', 'aria-label': 'Centre on origin', title: 'Centre on plot plan origin', onclick: () => centerLayer(L) }, icon('target')),
-          h('button', { class: 'btn sm icon danger', 'aria-label': 'Remove model', onclick: async () => {
-            if (!await confirmDialog(`Remove ${L.name} from this project?`, { danger: true, okLabel: 'Remove' })) return;
+          inlineConfirm({ aria: 'Remove model', question: 'Remove?', yes: 'Remove', onConfirm: async () => {
             await db.del('models', L.id); viewer.removeLayer(L.id); pLayers(); corner();
-          } }, icon('trash'))) : h('span', { class: 'chip', style: { '--c': 'var(--cyan)' } }, 'PDF')))) : h('p', { class: 'dim2', style: { margin: 0 } }, 'No layers yet. Generate a plot plan or import a contractor model.'),
+          } })) : h('span', { class: 'chip' }, 'PDF')))) : h('p', { class: 'dim2', style: { margin: 0 } }, 'No layers yet. Generate a plot plan or import a contractor model.'),
       h('div', { class: 'field' }, h('label', { for: 'tq' }, 'Find object'), h('input', { class: 'inp', id: 'tq', type: 'search', placeholder: 'Tag, line number or name…', value: pLayers.q || '', oninput: (e) => { pLayers.q = e.target.value; drawTree(e.target.value); } })),
       tree);
     drawTree(pLayers.q || '');
@@ -439,7 +463,7 @@ export async function renderReview(main, project) {
     const sel = viewer.selection;
     const hidden = viewer.hiddenCount();
     const showAllBtn = hidden ? h('button', { class: 'btn sm ghost', onclick: () => { viewer.showAll(); renderPanel(); } }, icon('eye'), `Show all (${fmt.int(hidden)} hidden)`) : null;
-    if (!sel.length) return shell('Properties', 'Selection', h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Select by'), resSeg()), h('p', { class: 'dim2', style: { margin: 0 } }, 'Tap an object in the 3D view. Double-tap zooms to it. Shift/Ctrl-click adds to the selection.'), showAllBtn ? h('div', { class: 'btn-row' }, showAllBtn) : null);
+    if (!sel.length) return shell('Properties', 'Selection', h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Select by'), resSeg()), h('p', { class: 'dim2', style: { margin: 0 } }, 'Tap an object in the 3D view. Double-tap zooms to it. Shift/Ctrl-click adds to the selection.'), h('p', { class: 'sub' }, 'Long-press or right-click an object for quick actions.'), showAllBtn ? h('div', { class: 'btn-row' }, showAllBtn) : null);
     const i = viewer.info(sel);
     const one = !!i.block; // a single object inside a merged block
     const targets = viewer.selectionTargets();
@@ -459,7 +483,7 @@ export async function renderReview(main, project) {
         h('dt', {}, 'Size L×W×H'), h('dd', {}, `${n3(i.size.x)} × ${n3(i.size.z)} × ${n3(i.size.y)} m`),
         h('dt', {}, 'Centre E / N'), h('dd', {}, `${n3(i.center.e)} / ${n3(i.center.n)}`),
         h('dt', {}, 'Elev. bottom / top'), h('dd', {}, `${n3(i.bottom.el)} / ${n3(i.top.el)}`),
-        h('dt', {}, 'Volume'), h('dd', {}, i.closed ? `${n3(i.volume)} m³` : h('span', { class: 'dim2' }, 'open surface — no volume')),
+        h('dt', {}, 'Volume'), h('dd', {}, i.closed ? `${n3(i.volume)} m³` : h('span', { class: 'dim2' }, 'open surface: no volume')),
         h('dt', {}, 'Surface'), h('dd', {}, `${fmt.num(i.area, 2)} m²`),
         h('dt', {}, 'Triangles'), h('dd', {}, fmt.int(i.tris))),
       one ? null : h('div', { class: 'field' }, h('label', { for: 'mm' }, 'MTO material'), h('select', { class: 'inp', id: 'mm', onchange: async (e) => {
@@ -491,7 +515,7 @@ export async function renderReview(main, project) {
     const u = (d, signed) => M.fmt(d, signed);
     shell('Measure', 'Distance',
       h('div', { class: 'seg seg-wide', role: 'group', 'aria-label': 'Measure mode' }, MODES.map(([k, l, ic]) => h('button', { type: 'button', class: M.mode === k ? 'on' : '', onclick: () => { M.setMode(k); pMeasure(); } }, icon(ic), l))),
-      h('div', { class: 'note' }, HINT[M.mode], M.pending ? h('b', { style: { display: 'block', marginTop: '6px' } }, M.mode === 'min' ? 'First object picked — tap the second.' : 'First point placed — tap the second.') : null),
+      h('div', { class: 'note' }, HINT[M.mode], M.pending ? h('b', { style: { display: 'block', marginTop: '6px' } }, M.mode === 'min' ? 'First object picked: tap the second.' : 'First point placed: tap the second.') : null),
       h('div', { class: 'm-opts' },
         h('div', { class: 'seg', role: 'group', 'aria-label': 'Units' }, [['m', 'm'], ['mm', 'mm']].map(([k, l]) => h('button', { type: 'button', class: `no-i18n ${M.units === k ? 'on' : ''}`, onclick: () => { M.setUnits(k); pMeasure(); } }, l))),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: M.snap, onchange: (e) => { M.snap = e.target.checked; } }), 'Snap')),
@@ -768,6 +792,92 @@ export async function renderReview(main, project) {
       h('p', { class: 'mono dim', style: { margin: 0, fontSize: '11px' } }, 'Video is captured from the 3D canvas at its current size (MP4 on Safari/Chrome, WebM elsewhere). Rotate the phone to landscape for a wide clip.'));
   }
 
+  // ---------- radial quick actions (Bencho radial menu): long-press on touch, right-click with a mouse ----------
+  const cv = viewer.renderer.domElement;
+  let radial = null, press = null, ring = null, rDown = null;
+  const closeRadial = () => {
+    if (!radial) return;
+    const r = radial; radial = null;
+    r.classList.remove('open');
+    document.removeEventListener('pointerdown', r._out, true);
+    document.removeEventListener('keydown', r._key);
+    setTimeout(() => r.remove(), 220);
+  };
+  const sectionAround = (targets) => { const b = viewer.boundsOf(targets); b.expandByScalar(Math.max(0.5, b.getSize(new THREE.Vector3()).length() * 0.15)); viewer.setSection(true, b); viewer.fit(targets); };
+  const refreshInfo = () => { if (panel === 'info' || panel === 'layers') renderPanel(); };
+  function openRadial(x, y, hit) {
+    closeRadial();
+    viewer.select(hit.object, { hit });
+    const acts = [
+      ['focus', 'Zoom to', () => viewer.fit(viewer.selectionTargets())],
+      ['target', 'Isolate', () => { viewer.isolate(viewer.selection); refreshInfo(); }],
+      ['eyeoff', 'Hide', () => { viewer.setVisible(viewer.selection, false); refreshInfo(); }],
+      ['section', 'Section box', () => { sectionAround(viewer.selectionTargets()); if (panel === 'section') renderPanel(); }],
+      ['info', 'Properties', () => openPanel('info')],
+      viewer.hiddenCount() ? ['eye', 'Show all', () => { viewer.showAll(); refreshInfo(); }] : null,
+    ].filter(Boolean);
+    const R = 76, M = R + 40;
+    x = Math.max(M, Math.min(innerWidth - M, x));
+    y = Math.max(M, Math.min(innerHeight - M - 32, y));
+    const lbl = h('span', { class: 'radial-lbl', style: { transform: 'translate(-50%, 112px)' } });
+    const el = h('div', { class: 'radial', role: 'menu', 'aria-label': 'Quick actions', style: { left: `${x}px`, top: `${y}px` } }, h('i', { class: 'radial-ring' }), h('i', { class: 'radial-hub' }));
+    acts.forEach(([ic, label, run], i) => {
+      const a = -Math.PI / 2 + (i / acts.length) * Math.PI * 2;
+      const b = h('button', { type: 'button', class: 'radial-btn', role: 'menuitem', 'aria-label': label, style: { '--x': `${(Math.cos(a) * R).toFixed(1)}px`, '--y': `${(Math.sin(a) * R).toFixed(1)}px`, '--i': i },
+        onclick: (e) => { e.stopPropagation(); closeRadial(); run(); } }, icon(ic));
+      const show = () => { lbl.textContent = label; lbl.classList.add('on'); el.querySelectorAll('.radial-btn.on').forEach((n) => n.classList.remove('on')); b.classList.add('on'); };
+      b.addEventListener('pointerenter', show);
+      b.addEventListener('focus', show);
+      el.append(b);
+    });
+    el.append(lbl);
+    el._out = (e) => { if (!el.contains(e.target)) closeRadial(); };
+    el._key = (e) => {
+      if (e.key === 'Escape') return closeRadial();
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Tab') return;
+      e.preventDefault();
+      const bs = [...el.querySelectorAll('.radial-btn')];
+      const i = bs.indexOf(document.activeElement);
+      bs[(i + (e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1) + bs.length) % bs.length].focus();
+    };
+    document.body.append(el);
+    radial = el;
+    requestAnimationFrame(() => { el.classList.add('open'); el.querySelector('.radial-btn')?.focus({ preventScroll: true, focusVisible: false }); });
+    setTimeout(() => { document.addEventListener('pointerdown', el._out, true); document.addEventListener('keydown', el._key); }, 0);
+  }
+  const endPress = () => { clearTimeout(press?.t); press = null; if (ring) { const r = ring; ring = null; r.classList.remove('run'); setTimeout(() => r.remove(), 160); } };
+  const onDown = (e) => {
+    if (e.button === 2) rDown = { x: e.clientX, y: e.clientY };
+    if (e.pointerType !== 'touch' || viewer.mode === 'measure') return;
+    endPress();
+    if (!e.isPrimary) return;
+    press = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
+      const p = press; endPress();
+      const hit = p && viewer.pick(p.x, p.y);
+      if (hit) { navigator.vibrate?.(8); openRadial(p.x, p.y, hit); }
+    }, 480) };
+    ring = h('i', { class: 'press-ring', style: { left: `${e.clientX}px`, top: `${e.clientY}px` } });
+    document.body.append(ring);
+    requestAnimationFrame(() => ring?.classList.add('run'));
+  };
+  const onMove = (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) endPress(); };
+  const onCtx = (e) => {
+    e.preventDefault();
+    if (viewer.mode === 'measure' || e.pointerType === 'touch') return;
+    if (rDown && Math.hypot(e.clientX - rDown.x, e.clientY - rDown.y) > 6) return; // that was a right-drag pan
+    const hit = viewer.pick(e.clientX, e.clientY);
+    if (hit) openRadial(e.clientX, e.clientY, hit);
+  };
+  cv.addEventListener('pointerdown', onDown);
+  cv.addEventListener('pointermove', onMove);
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(ev, endPress);
+  cv.addEventListener('contextmenu', onCtx);
+  offs.push(() => {
+    closeRadial(); endPress();
+    cv.removeEventListener('pointerdown', onDown); cv.removeEventListener('pointermove', onMove); cv.removeEventListener('contextmenu', onCtx);
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) cv.removeEventListener(ev, endPress);
+  });
+
   // ---------- boot ----------
   renderRail();
   const changed = await syncLayers();
@@ -787,6 +897,7 @@ export async function renderReview(main, project) {
     viewer.fit(null, { dir: new THREE.Vector3(1, 0.8, 1), dur: 0 });
   }
   viewer._fitted = true;
+  if (state.openPanel) { const p = state.openPanel; state.openPanel = null; openPanel(p); }
   corner();
   offs.push(viewer.on('layers', corner), viewer.on('mode', corner));
   let jobsRaf = 0;

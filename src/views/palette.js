@@ -3,7 +3,7 @@
 import { h, icon } from '../core/ui.js';
 import { db } from '../core/db.js';
 import { state, go, projectRoute } from '../core/app.js';
-import { THEMES, getTheme, setTheme } from '../core/theme.js';
+import { THEMES, getChoice, setTheme } from '../core/theme.js';
 import { LANGS, currentLang, setLang } from '../core/i18n.js';
 import { statusOf } from '../core/domain.js';
 import { play } from '../core/sound.js';
@@ -73,7 +73,7 @@ export async function openPalette(hooks = {}) {
       { label: 'New project', icon: 'plus', run: () => hooks.onNewProject?.() },
       { label: 'All projects', icon: 'home', run: () => go('home') },
       { label: 'Settings', icon: 'gear', run: () => hooks.onSettings?.() },
-      ...THEMES.filter((t) => t.id !== getTheme()).map((t) => ({ label: `${t.label} theme`, keys: 'theme dark light tema gelap terang', icon: 'palette', run: () => setTheme(t.id) })),
+      ...THEMES.filter((t) => t.id !== getChoice()).map((t) => ({ label: `${t.label} theme`, keys: 'theme dark light system tema gelap terang sistem', icon: 'palette', run: () => setTheme(t.id) })),
       ...LANGS.filter((l) => l.id !== currentLang()).map((l) => ({ label: `Language: ${l.name}`, keys: 'language bahasa', icon: 'check', run: () => { setLang(l.id); hooks.onRefresh?.(); } })),
     ], 6);
     rows = [];

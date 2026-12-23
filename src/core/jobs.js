@@ -79,7 +79,7 @@ export async function startConversion(projectId, file, { onExisting } = {}) {
   for (const old of await projectJobs(projectId)) if (old.uploadName === uploadName && old.status === 'failed') await db.del('jobs', old.id);
   const job = await save({ id: uid('j'), projectId, file: file.name, uploadName, sourceName, encrypted, size: file.size, status: 'uploading', step: encrypted ? 'Encrypting and uploading' : 'Uploading to GitHub', created: Date.now() });
   try {
-    if (encrypted && !cfg.key) throw new Error('Encryption key missing on this device — open converter settings.');
+    if (encrypted && !cfg.key) throw new Error('Encryption key missing on this device: open converter settings.');
     const payload = encrypted ? await encryptBlob(file, cfg.key) : file;
     job.sha = await gh.uploadModel(payload, uploadName, (i, n, o) => { job.step = o?.skipped ? `Part ${i}/${n} already on GitHub` : `Uploading part ${i}/${n}`; save(job); });
     Object.assign(job, { status: 'queued', step: 'Waiting for GitHub Actions to start', queuedAt: Date.now() });
@@ -111,7 +111,7 @@ function failureMessage(steps) {
 
 async function advance(gh, job) {
   if (job.status === 'uploading') {
-    if (Date.now() - job.created > 10 * 60000) Object.assign(job, { status: 'failed', message: 'Upload was interrupted. Choose the same file again — parts already uploaded are kept.' });
+    if (Date.now() - job.created > 10 * 60000) Object.assign(job, { status: 'failed', message: 'Upload was interrupted. Choose the same file again: parts already uploaded are kept.' });
     return save(job);
   }
   if (!job.runId) {

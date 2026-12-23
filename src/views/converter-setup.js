@@ -18,7 +18,7 @@ export async function openConverterSetup() {
   encIn.addEventListener('change', () => { keyField.hidden = !encIn.checked; });
   const status = h('div', { class: 'btn-row', 'aria-live': 'polite' });
   const secretsLink = h('span', { class: 'mono dim2' }, 'Settings → Secrets and variables → Actions');
-  keyField.append(h('label', { for: 'cv-key' }, 'Encryption key — copy it to use another device'),
+  keyField.append(h('label', { for: 'cv-key' }, 'Encryption key: copy it to use another device'),
     h('div', { style: { display: 'flex', gap: '8px' } }, keyIn, h('button', { class: 'btn sm ghost', type: 'button', onclick: () => copyKey() }, 'Copy')));
   const read = () => ({ repo: repoIn.value.trim(), token: tokIn.value.trim(), key: keyIn.value.trim() });
   const refreshLink = () => {
@@ -66,7 +66,7 @@ export async function openConverterSetup() {
   }
 
   const body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
-    h('p', { class: 'dim2', style: { margin: 0 } }, 'Conversions run on GitHub’s servers in your repository. NWD and NWC are read by an independent open-source reader — no Autodesk account needed. Optional encryption keeps models unreadable in a public repository.'),
+    h('p', { class: 'dim2', style: { margin: 0 } }, 'Conversions run on GitHub’s servers in your repository. NWD and NWC are read by an independent open-source reader: no Autodesk account needed. Optional encryption keeps models unreadable in a public repository.'),
     h('ol', { style: { margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '8px', color: 'var(--fg-2)' } },
       h('li', {}, 'Token: ', A('https://github.com/settings/personal-access-tokens/new', 'fine-grained token'), ' → Repository access: only your repository → permissions ', h('b', {}, 'Contents: Read & write, Actions: Read, Workflows: Read & write'), ' (Secrets: Read & write only if you turn on encryption).'),
       h('li', {}, 'Paste repository and token below → ', h('b', {}, 'Install converter'), ' → ', h('b', {}, 'Save'), '.'),
@@ -77,7 +77,7 @@ export async function openConverterSetup() {
       h('label', { class: 'check', for: 'cv-enc' }, encIn, 'Encrypt uploads (needs Secrets permission; files in a public repo are otherwise downloadable by anyone)'),
       keyField),
     status,
-    h('p', { class: 'mono dim', style: { margin: 0, fontSize: '11px' } }, 'NWD/NWC engine: nwd-reader by 1817716374 (PolyForm Noncommercial 1.0.0 — free for personal/non-commercial use; commercial use needs a licence from its author). Autodesk formats are sent to Autodesk’s transient storage (auto-deleted after ~24 h). With encryption on, keep the key safe: without it, encrypted results cannot be opened.'));
+    h('p', { class: 'mono dim', style: { margin: 0, fontSize: '11px' } }, 'NWD/NWC engine: nwd-reader by 1817716374 (PolyForm Noncommercial 1.0.0: free for personal/non-commercial use; commercial use needs a licence from its author). Autodesk formats are sent to Autodesk’s transient storage (auto-deleted after ~24 h). With encryption on, keep the key safe: without it, encrypted results cannot be opened.'));
 
   modal({
     title: 'Model converter', eyebrow: 'NWD reader on GitHub Actions', wide: true, body,

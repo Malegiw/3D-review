@@ -84,9 +84,9 @@ export function icon(name, cls = '') {
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.8');
-  svg.setAttribute('stroke-linecap', 'square');
-  svg.setAttribute('stroke-linejoin', 'miter');
+  svg.setAttribute('stroke-width', '1.6');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
   if (cls) svg.setAttribute('class', cls);
   const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -193,6 +193,24 @@ export function holdButton({ label, ms = 1200, onConfirm, cls = 'btn danger sm',
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) b.addEventListener(ev, stop);
   b.addEventListener('click', (e) => e.preventDefault());
   return b;
+}
+
+/** Destructive action confirmed in place (Bencho inline confirm): the button turns into the question, then Delete / Cancel.
+ *  Folds back by itself after a few seconds or on Escape. */
+export function inlineConfirm({ label = '', question = 'Delete?', yes = 'Delete', iconName = 'trash', onConfirm, cls = 'btn ghost sm', aria }) {
+  const wrap = h('span', { class: 'confirm' });
+  const go = h('button', { type: 'button', class: `${cls} go${label ? '' : ' icon'}`, 'aria-label': aria || label || yes }, iconName ? icon(iconName) : null, label ? h('span', {}, label) : null);
+  const q = h('span', { class: 'q', role: 'status' }, question);
+  const ok = h('button', { type: 'button', class: 'btn danger sm yes' }, yes);
+  const no = h('button', { type: 'button', class: 'btn ghost sm no' }, 'Cancel');
+  let t = 0;
+  const reset = () => { clearTimeout(t); wrap.classList.remove('ask'); };
+  go.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); wrap.classList.add('ask'); ok.focus(); t = setTimeout(reset, 6000); });
+  no.addEventListener('click', (e) => { e.stopPropagation(); reset(); go.focus(); });
+  ok.addEventListener('click', (e) => { e.stopPropagation(); reset(); play('ok'); onConfirm(); });
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') { reset(); go.focus(); } });
+  wrap.append(go, q, ok, no);
+  return wrap;
 }
 
 export function modal({ title, eyebrow, body, actions = [], wide = false, onClose }) {
